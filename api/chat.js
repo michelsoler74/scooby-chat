@@ -111,39 +111,47 @@ export default async function handler(req, res) {
       }
     }
 
-    // 3. Fallback: OpenRouter free auto-router
+    // 3. Fallback: OpenRouter fast small free models (non-reasoning first) -> openrouter/free
     if (process.env.OPENROUTER_API_KEY) {
-      try {
-        const orRes = await fetch(
-          "https://openrouter.ai/api/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-              "Content-Type": "application/json",
-              "HTTP-Referer": "https://michel-ia.eu",
-              "X-Title": "Scooby - Amigo Mentor (M-IA Studios)",
-            },
-            body: JSON.stringify({
-              model: "openrouter/free",
-              messages: fullMessages,
-              temperature: 0.75,
-              max_tokens: 260,
-            }),
-          }
-        );
+      const openrouterModels = [
+        { id: "google/gemma-4-26b-a4b-it:free", maxTokens: 320 },
+        { id: "liquid/lfm-3-1.7b:free", maxTokens: 320 },
+        { id: "openrouter/free", maxTokens: 700 },
+      ];
 
-        if (orRes.ok) {
-          const data = await orRes.json();
-          const reply = data?.choices?.[0]?.message?.content?.trim();
-          if (reply) {
-            return res
-              .status(200)
-              .json({ reply, provider: "openrouter", model: data.model });
+      for (const m of openrouterModels) {
+        try {
+          const orRes = await fetch(
+            "https://openrouter.ai/api/v1/chat/completions",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://michel-ia.eu",
+                "X-Title": "Scooby - Amigo Mentor (M-IA Studios)",
+              },
+              body: JSON.stringify({
+                model: m.id,
+                messages: fullMessages,
+                temperature: 0.75,
+                max_tokens: m.maxTokens,
+              }),
+            }
+          );
+
+          if (orRes.ok) {
+            const data = await orRes.json();
+            const reply = data?.choices?.[0]?.message?.content?.trim();
+            if (reply) {
+              return res
+                .status(200)
+                .json({ reply, provider: "openrouter", model: data.model || m.id });
+            }
           }
+        } catch (err) {
+          console.error(`OpenRouter (${m.id}) error:`, err);
         }
-      } catch (err) {
-        console.error("OpenRouter error:", err);
       }
     }
 
