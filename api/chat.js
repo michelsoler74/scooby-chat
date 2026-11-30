@@ -43,7 +43,7 @@ export default async function handler(req, res) {
       ...recentMessages,
     ];
 
-    // 1. Priority 1: Groq Llama 3.1 8B Instant (ultra-fast small model, ~300ms)
+    // 1. Priority 1: Groq openai/gpt-oss-20b with low reasoning effort (~0.3s!)
     if (process.env.GROQ_API_KEY) {
       try {
         const groqRes = await fetch(
@@ -55,10 +55,11 @@ export default async function handler(req, res) {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              model: "llama-3.1-8b-instant",
+              model: "openai/gpt-oss-20b",
+              reasoning_effort: "low",
               messages: fullMessages,
               temperature: 0.75,
-              max_tokens: 260,
+              max_tokens: 320,
             }),
           }
         );
@@ -69,7 +70,7 @@ export default async function handler(req, res) {
           if (reply) {
             return res
               .status(200)
-              .json({ reply, provider: "groq", model: "llama-3.1-8b-instant" });
+              .json({ reply, provider: "groq", model: "openai/gpt-oss-20b" });
           }
         }
       } catch (err) {
