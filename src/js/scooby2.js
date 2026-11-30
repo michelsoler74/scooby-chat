@@ -142,41 +142,42 @@ function splitIntoChunks(text, maxLen = 180) {
 }
 
 async function speakViaServerTts(cleanText) {
-  const chunks = splitIntoChunks(cleanText, 180);
-  if (chunks.length === 0) return false;
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: cleanText }),
+    });
+    if (!res.ok) return false;
 
-  setAvatarTalking(true);
-  setStatus("idle", "Scooby está hablando...");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
 
-  for (const chunk of chunks) {
-    if (!state.voiceEnabled) break;
-    try {
-      const res = await fetch(`/api/tts?text=${encodeURIComponent(chunk)}`);
-      if (!res.ok) return false;
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      await new Promise((resolve, reject) => {
-        const audio = new Audio(url);
-        state.currentAudio = audio;
-        audio.onended = () => {
-          URL.revokeObjectURL(url);
-          resolve();
-        };
-        audio.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error("Audio playback failed"));
-        };
-        audio.play().catch(reject);
-      });
-    } catch (_) {
-      return false;
-    }
+    setAvatarTalking(true);
+    setStatus("idle", "Scooby está hablando...");
+
+    await new Promise((resolve, reject) => {
+      const audio = new Audio(url);
+      state.currentAudio = audio;
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        resolve();
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Audio playback failed"));
+      };
+      audio.play().catch(reject);
+    });
+
+    state.currentAudio = null;
+    setAvatarTalking(false);
+    setStatus("idle", "Scooby está listo para charlar");
+    return true;
+  } catch (_) {
+    state.currentAudio = null;
+    return false;
   }
-
-  state.currentAudio = null;
-  setAvatarTalking(false);
-  setStatus("idle", "Scooby está listo para charlar");
-  return true;
 }
 
 function loadVoices() {
@@ -188,13 +189,7 @@ function loadVoices() {
   return state.voices;
 }
 
-function speakText(text) {
-  if (!state.voiceEnabled) return;
-  const clean = cleanTextForSpeech(text);
-  if (!clean) return;
-
-  stopSpeaking();
-
+function speakWithBrowserFallback(clean) {
   const voices = loadVoices();
   const spanishVoice =
     voices.find(
@@ -203,52 +198,53 @@ function speakText(text) {
         /google|monica|jorge|helena|paulina|diego/i.test(v.name)
     ) || voices.find((v) => v.lang.toLowerCase().startsWith("es"));
 
-  // If browser has native speechSynthesis voices (Windows/Mac/Android/iOS), use it with Chromium-safe delay
-  if ("speechSynthesis" in window && voices.length > 0) {
-    state.speakTimer = setTimeout(() => {
-      const utterance = new SpeechSynthesisUtterance(clean);
-      utterance.lang = spanishVoice?.lang || "es-ES";
-      utterance.rate = state.ageGroup === "6-9" ? 0.94 : 1.02;
-      utterance.pitch = 1.05;
-      if (spanishVoice) utterance.voice = spanishVoice;
-
-      state.currentUtterance = utterance;
-
-      utterance.onstart = () => {
-        setAvatarTalking(true);
-        setStatus("idle", "Scooby está hablando...");
-      };
-      utterance.onend = () => {
-        state.currentUtterance = null;
-        setAvatarTalking(false);
-        setStatus("idle", "Scooby está listo para charlar");
-      };
-      utterance.onerror = () => {
-        state.currentUtterance = null;
-        // Fallback to server TTS if native voice fails
-        speakViaServerTts(clean).then((ok) => {
-          if (!ok) {
-            setAvatarTalking(false);
-            setStatus("idle", "Scooby respondió en texto");
-          }
-        });
-      };
-
-      window.speechSynthesis.speak(utterance);
-    }, 60);
+  if (!("speechSynthesis" in window) || voices.length === 0) {
+    setAvatarTalking(false);
+    setStatus("idle", "Scooby respondió en texto");
     return;
   }
 
-  // Fallback when browser has 0 local voices (common on Linux): use /api/tts on Vercel
-  speakViaServerTts(clean).then((ok) => {
-    if (!ok) {
+  state.speakTimer = setTimeout(() => {
+    const utterance = new SpeechSynthesisUtterance(clean);
+    utterance.lang = spanishVoice?.lang || "es-ES";
+    utterance.rate = state.ageGroup === "6-9" ? 0.94 : 1.02;
+    utterance.pitch = 1.05;
+    if (spanishVoice) utterance.voice = spanishVoice;
+
+    state.currentUtterance = utterance;
+
+    utterance.onstart = () => {
+      setAvatarTalking(true);
+      setStatus("idle", "Scooby está hablando...");
+    };
+    utterance.onend = () => {
+      state.currentUtterance = null;
       setAvatarTalking(false);
-      setStatus(
-        "idle",
-        "Sin voces locales en este navegador (en Vercel sonará automáticamente)"
-      );
-    }
-  });
+      setStatus("idle", "Scooby está listo para charlar");
+    };
+    utterance.onerror = () => {
+      state.currentUtterance = null;
+      setAvatarTalking(false);
+      setStatus("idle", "Scooby respondió en texto");
+    };
+
+    window.speechSynthesis.speak(utterance);
+  }, 60);
+}
+
+async function speakText(text) {
+  if (!state.voiceEnabled) return;
+  const clean = cleanTextForSpeech(text);
+  if (!clean) return;
+
+  stopSpeaking();
+
+  // Priority 1: Server TTS (Kokoro-82M neural Spanish voice on Oracle Cloud via Vercel /api/tts)
+  const serverOk = await speakViaServerTts(clean);
+  if (serverOk) return;
+
+  // Priority 2: Browser Web Speech fallback
+  speakWithBrowserFallback(clean);
 }
 
 function appendMessage(role, text, { speak = false } = {}) {

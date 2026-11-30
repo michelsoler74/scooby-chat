@@ -33,7 +33,6 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Messages are required" });
     }
 
-    // Sanitize and keep last 10 turns
     const recentMessages = messages.slice(-10).map((m) => ({
       role: m.role === "assistant" ? "assistant" : "user",
       content: String(m.content || "").slice(0, 1000),
@@ -44,7 +43,41 @@ export default async function handler(req, res) {
       ...recentMessages,
     ];
 
-    // 1. Try OpenRouter free auto-router first
+    // 1. Priority 1: Oracle Cloud FreeLLMAPI (https://llm.michel-ia.eu/v1)
+    if (process.env.FREELLMAPI_URL && process.env.FREELLMAPI_KEY) {
+      try {
+        const base = process.env.FREELLMAPI_URL.replace(/\/+$/, "");
+        const llmRes = await fetch(`${base}/chat/completions`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.FREELLMAPI_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: process.env.FREELLMAPI_MODEL || "auto",
+            messages: fullMessages,
+            temperature: 0.75,
+            max_tokens: 450,
+          }),
+        });
+
+        if (llmRes.ok) {
+          const data = await llmRes.json();
+          const reply = data?.choices?.[0]?.message?.content?.trim();
+          if (reply) {
+            return res.status(200).json({
+              reply,
+              provider: "freellmapi",
+              model: data.model || "auto",
+            });
+          }
+        }
+      } catch (err) {
+        console.error("FreeLLMAPI error:", err);
+      }
+    }
+
+    // 2. Fallback: OpenRouter free auto-router
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const orRes = await fetch(
@@ -80,7 +113,7 @@ export default async function handler(req, res) {
       }
     }
 
-    // 2. Fallback to Groq if configured
+    // 3. Fallback: Groq
     if (process.env.GROQ_API_KEY) {
       try {
         const groqRes = await fetch(
