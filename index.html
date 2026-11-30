@@ -3,678 +3,171 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Scooby - Tu Amigo Virtual</title>
-    <!-- Forzar recarga del CSS con un parámetro de versión -->
+    <title>Scooby · Tu Amigo Mentor | M-IA Studios</title>
+    <meta
+      name="description"
+      content="Habla y chatea con Scooby, tu asistente virtual educativo y divertido para niños y jóvenes de 6 a 16 años. Creado por M-IA Studios."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <!-- Font Awesome para iconos -->
-    <link
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-      rel="stylesheet"
-    />
-    <link href="src/css/styles.css?v=1.2" rel="stylesheet" />
-    <!-- Estilo inline para asegurar que el cuadro de consejos está oculto -->
-    <style>
-      .mic-help-info {
-        display: none !important;
-      }
-
-      .help-toggle {
-        position: absolute;
-        right: 20px;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #17a2b8;
-        color: white;
-        border: none;
-        cursor: pointer;
-        z-index: 10;
-      }
-
-      .mic-help-tooltip {
-        position: absolute;
-        top: 100%;
-        right: 10px;
-        width: 300px;
-        background-color: #f8f9fa;
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        padding: 12px 15px;
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
-        z-index: 1000;
-        opacity: 0;
-        visibility: hidden;
-        transform: translateY(10px);
-        transition: all 0.3s ease;
-        text-align: left;
-      }
-
-      .mic-help-tooltip.show,
-      .mic-help-tooltip.show-persistent {
-        opacity: 1;
-        visibility: visible;
-        transform: translateY(0);
-      }
-
-      /* Estilo para el panel de configuración */
-      .config-panel {
-        background-color: #f8f9fa;
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        padding: 15px;
-        margin-bottom: 20px;
-        display: none;
-      }
-
-      .config-panel h5 {
-        margin-top: 0;
-        color: #3f51b5;
-      }
-
-      .config-panel .form-group {
-        margin-bottom: 10px;
-      }
-
-      .config-panel label {
-        display: block;
-        margin-bottom: 5px;
-        font-weight: bold;
-      }
-
-      .api-key-input {
-        width: 100%;
-        padding: 8px;
-        border: 1px solid #ccc;
-        border-radius: 4px;
-      }
-
-      .save-config-btn {
-        background-color: #4caf50;
-        color: white;
-        border: none;
-        padding: 8px 15px;
-        border-radius: 4px;
-        cursor: pointer;
-      }
-
-      .save-config-btn:hover {
-        background-color: #45a049;
-      }
-
-      .config-toggle {
-        background-color: #3f51b5;
-        color: white;
-        border: none;
-        padding: 5px 10px;
-        border-radius: 4px;
-        cursor: pointer;
-        margin-left: 10px;
-      }
-
-      /* Estilos para el botón de monitoreo y el panel */
-      .monitor-btn {
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        background-color: #2c3e50;
-        color: white;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: none;
-        cursor: pointer;
-        z-index: 1000;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-        transition: all 0.3s ease;
-        opacity: 0.7;
-      }
-
-      .monitor-btn:hover {
-        opacity: 1;
-        transform: scale(1.05);
-      }
-
-      .monitor-panel {
-        position: fixed;
-        bottom: 70px;
-        right: 20px;
-        width: 300px;
-        max-width: 90vw;
-        background-color: #fff;
-        border-radius: 10px;
-        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-        padding: 15px;
-        z-index: 999;
-        display: none;
-        transition: opacity 0.3s ease;
-        max-height: 80vh;
-        overflow-y: auto;
-      }
-
-      .monitor-panel h3 {
-        margin-top: 0;
-        color: #2c3e50;
-        font-size: 18px;
-        border-bottom: 1px solid #eee;
-        padding-bottom: 8px;
-      }
-
-      .stat-card {
-        background-color: #f8f9fa;
-        border-radius: 8px;
-        padding: 10px;
-        margin-bottom: 10px;
-      }
-
-      .stat-card h4 {
-        margin: 0 0 5px 0;
-        font-size: 14px;
-        color: #555;
-      }
-
-      .stat-number {
-        font-size: 20px;
-        font-weight: bold;
-        color: #2c3e50;
-        margin: 0;
-      }
-
-      .limit-info {
-        font-size: 12px;
-        color: #777;
-        margin: 5px 0 0 0;
-      }
-
-      .progress-bar-container {
-        width: 100%;
-        height: 10px;
-        background-color: #e9ecef;
-        border-radius: 5px;
-        margin-top: 8px;
-        overflow: hidden;
-      }
-
-      .progress-bar {
-        height: 100%;
-        background-color: #4caf50;
-        border-radius: 5px;
-        transition: width 0.3s ease;
-      }
-
-      .progress-bar.warning {
-        background-color: #ff9800;
-      }
-
-      .progress-bar.danger {
-        background-color: #f44336;
-      }
-
-      .reset-stats-btn {
-        background-color: #6c757d;
-        color: white;
-        border: none;
-        padding: 8px 12px;
-        border-radius: 5px;
-        cursor: pointer;
-        font-size: 12px;
-        margin-top: 10px;
-        width: 100%;
-      }
-
-      .reset-stats-btn:hover {
-        background-color: #5a6268;
-      }
-
-      /* Estilos adicionales para botones */
-      .btn-recording {
-        background-color: #dc3545 !important;
-        color: white !important;
-        animation: pulse-recording 1.5s infinite;
-        border-color: #dc3545 !important;
-      }
-
-      @keyframes pulse-recording {
-        0% {
-          box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7);
-        }
-        70% {
-          box-shadow: 0 0 0 10px rgba(220, 53, 69, 0);
-        }
-        100% {
-          box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
-        }
-      }
-
-      /* Mejoras visuales para botones */
-      .btn {
-        transition: all 0.3s ease;
-      }
-
-      .btn:active {
-        transform: scale(0.95);
-      }
-
-      /* Estilos para mensajes de sistema */
-      .system-message {
-        background-color: #e9f5ff;
-        border-left: 4px solid #17a2b8;
-        padding: 8px 12px;
-        margin: 5px 0;
-        font-style: italic;
-        color: #0c5460;
-      }
-
-      /* Estilos para destacar el texto de Scooby */
-      .scooby-greeting {
-        font-weight: bold;
-        color: #6a1b9a;
-      }
-
-      /* Efecto de ondas para el botón hablar */
-      .wave-animation {
-        position: absolute;
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
-        background-color: rgba(255, 255, 255, 0.5);
-        animation: wave 1.5s infinite;
-        z-index: -1;
-      }
-
-      @keyframes wave {
-        0% {
-          transform: scale(1);
-          opacity: 1;
-        }
-        100% {
-          transform: scale(3);
-          opacity: 0;
-        }
-      }
-
-      /* Mensaje de navegador no compatible */
-      .browser-warning {
-        position: fixed;
-        top: 10px;
-        left: 50%;
-        transform: translateX(-50%);
-        background-color: #fff3cd;
-        border: 1px solid #ffeeba;
-        color: #856404;
-        padding: 10px 15px;
-        border-radius: 4px;
-        z-index: 1050;
-        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-        max-width: 90%;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      /* Mensaje de estado del sistema */
-      .system-message {
-        background-color: #e9f5ff;
-        border-left: 4px solid #17a2b8;
-        padding: 8px 12px;
-        margin: 5px 0;
-        font-style: italic;
-        color: #0c5460;
-      }
-
-      /* Mensaje de Scooby cuando está hablando */
-      .current-speaking {
-        animation: speaking-highlight 1.5s infinite alternate;
-      }
-
-      @keyframes speaking-highlight {
-        from {
-          border-left-color: #17a2b8;
-        }
-        to {
-          border-left-color: #dc3545;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="src/css/scooby2.css" />
   </head>
   <body>
-    <!-- Botón de emergencia flotante, inicialmente oculto -->
-    <div
-      id="emergency-btn-container"
-      style="
-        display: none;
-        position: fixed;
-        bottom: 20px;
-        left: 20px;
-        z-index: 9999;
-      "
-    >
-      <button
-        id="emergency-restart-btn"
-        class="btn btn-danger"
-        style="
-          display: flex;
-          align-items: center;
-          gap: 5px;
-          padding: 8px 15px;
-          box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-        "
-      >
-        <i class="fas fa-exclamation-triangle"></i>
-        <span>Reinicio de emergencia</span>
-      </button>
-    </div>
-
-    <div class="container-fluid">
-      <!-- Header -->
-      <header>
-        <div class="header-content">
-          <h1 class="text-center">Scooby - Tu Amigo Virtual</h1>
-          <button
-            id="start-app-btn"
-            class="btn btn-sm btn-success start-app-btn"
-            title="Iniciar App"
-            style="margin-right: 5px"
-          >
-            <span>▶️ Iniciar</span>
-          </button>
-          <button
-            id="help-toggle"
-            class="btn btn-sm btn-info help-toggle"
-            title="Consejos de uso"
-          >
-            <span>❓</span>
-          </button>
-          <button
-            id="config-toggle"
-            class="btn btn-sm btn-primary config-toggle"
-            title="Configuración"
-          >
-            <span>⚙️</span>
-          </button>
-
-          <!-- Tooltip de ayuda (inicialmente oculto) -->
-          <div id="mic-help-tooltip" class="mic-help-tooltip">
-            <h5 class="alert-heading">Consejos para usar el micrófono:</h5>
-            <ul class="mb-0">
-              <li>Habla fuerte y claro, cerca del micrófono</li>
-              <li>
-                Asegúrate que el volumen del micrófono esté al máximo en Windows
-              </li>
-              <li>
-                Si hay errores "no-speech", utiliza el modo de texto escribiendo
-                en el campo de entrada
-              </li>
-              <li>
-                Verifica que has dado permisos al navegador para usar el
-                micrófono
-              </li>
-            </ul>
+    <div class="app-shell">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">🐾</span>
+          <div>
+            <h1 class="brand-title">Scooby</h1>
+            <p class="brand-sub">Tu Amigo Mentor con IA</p>
           </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="age-selector" role="group" aria-label="Edad del explorador">
+            <button type="button" class="age-btn" data-age="6-9" aria-pressed="false">
+              6–9 años
+            </button>
+            <button type="button" class="age-btn active" data-age="10-12" aria-pressed="true">
+              10–12 años
+            </button>
+            <button type="button" class="age-btn" data-age="13-16" aria-pressed="false">
+              13–16 años
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="voice-toggle-btn"
+            class="icon-pill active"
+            aria-pressed="true"
+            title="Activar o silenciar la voz de Scooby"
+          >
+            <span id="voice-toggle-icon" aria-hidden="true">🔊</span>
+            <span id="voice-toggle-label">Voz ON</span>
+          </button>
+
+          <button
+            type="button"
+            id="clear-chat-btn"
+            class="icon-pill"
+            title="Empezar una conversación nueva"
+          >
+            <span aria-hidden="true">🧹</span>
+            <span>Nuevo chat</span>
+          </button>
         </div>
       </header>
 
-      <!-- Panel de configuración (inicialmente oculto) -->
-      <div id="config-panel" class="config-panel">
-        <h5>Configuración de API</h5>
-        <div class="form-group">
-          <label for="huggingface-api-key">API Key de Hugging Face:</label>
-          <input
-            type="text"
-            id="huggingface-api-key"
-            class="api-key-input"
-            placeholder="Ingresa tu API key de Hugging Face"
-          />
-          <small class="text-muted d-block mt-2"
-            >Se requiere para síntesis de voz y procesamiento de lenguaje. Obtén
-            tu API key en
-            <a
-              href="https://huggingface.co/settings/tokens"
-              target="_blank"
-              rel="noopener noreferrer"
-              >huggingface.co/settings/tokens</a
-            ></small
-          >
-        </div>
-        <button id="save-config-btn" class="save-config-btn mt-3">
-          Guardar configuración
-        </button>
-      </div>
-
-      <!-- Main Content -->
-      <main>
-        <!-- Chat Section -->
-        <div class="chat-section">
-          <!-- Mobile-specific chat header -->
-          <div class="mobile-chat-header d-md-none">
-            <h5 class="mb-1">Chat con Scooby</h5>
-          </div>
-
-          <!-- Conversation Area -->
-          <div id="conversation">
-            <!-- Messages will be added here -->
-          </div>
-
-          <!-- Input Area -->
-          <div class="input-area">
-            <div class="input-group">
-              <input
-                type="text"
-                id="text-input"
-                class="form-control"
-                placeholder="Escribe tu mensaje aquí..."
-              />
-              <button id="send-btn" class="btn btn-primary">Enviar</button>
-            </div>
-
-            <!-- Voice Controls -->
-            <div class="buttons-container">
-              <button id="talk-btn" class="btn btn-success">
-                <i class="fas fa-microphone me-1 d-none d-sm-inline"></i>Hablar
-              </button>
-              <button id="stop-btn" class="btn btn-secondary" disabled>
-                <i class="fas fa-stop-circle me-1 d-none d-sm-inline"></i
-                >Detener
-              </button>
-              <button id="resume-btn" class="btn btn-warning" disabled>
-                <i class="fas fa-play me-1 d-none d-sm-inline"></i>Continuar
-              </button>
-              <button id="continue-btn" class="btn btn-warning d-none">
-                <span>🔄 ¡Quiero saber más!</span>
-              </button>
-              <button id="clear-chat-btn" class="btn btn-info">
-                <span>🧹 Limpiar chat</span>
-              </button>
-              <button id="diagnose-btn" class="btn btn-danger">
-                <span>🔧 Diagnosticar micrófono</span>
-              </button>
-            </div>
-
-            <!-- Microphone Status -->
-            <div id="mic-status">
-              <small class="text-muted"
-                >Estado del micrófono: Verificando...</small
-              >
-            </div>
-          </div>
-        </div>
-
-        <!-- Scooby Video Section -->
-        <div class="video-section">
-          <div class="video-container">
-            <video id="scooby-callado" loop muted>
-              <source
-                src="src/assets/videos/scooby-callado.mp4"
-                type="video/mp4"
-              />
+      <!-- Main Workspace -->
+      <main class="workspace">
+        <!-- Left: Scooby Video Stage -->
+        <section class="avatar-panel" aria-label="Avatar animado de Scooby">
+          <div class="video-frame" id="video-frame">
+            <video
+              id="scooby-idle"
+              class="avatar-video visible"
+              autoplay
+              loop
+              muted
+              playsinline
+            >
+              <source src="src/assets/videos/scooby-callado.mp4" type="video/mp4" />
             </video>
-            <video id="scooby-hablando" class="d-none" loop>
+            <video
+              id="scooby-talking"
+              class="avatar-video"
+              loop
+              muted
+              playsinline
+            >
               <source src="src/assets/videos/scooby.mp4" type="video/mp4" />
             </video>
           </div>
-        </div>
+
+          <div class="avatar-status-bar">
+            <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+            <span id="status-text">Scooby está listo para charlar</span>
+            <button
+              type="button"
+              id="stop-speaking-btn"
+              class="stop-speak-btn hidden"
+            >
+              ⏹ Parar voz
+            </button>
+          </div>
+
+          <div class="avatar-tip">
+            <p>
+              <strong>Consejo:</strong> Pulsa el micrófono para hablar con tu voz
+              o elige una idea rápida en el chat.
+            </p>
+          </div>
+        </section>
+
+        <!-- Right: Chat Panel -->
+        <section class="chat-panel" aria-label="Conversación con Scooby">
+          <div id="messages-list" class="messages-list" aria-live="polite"></div>
+
+          <!-- Quick Prompt Chips -->
+          <div class="quick-chips" id="quick-chips" aria-label="Ideas rápidas para empezar">
+            <button type="button" class="chip" data-prompt="Cuéntame un cuento corto de aventuras">
+              📖 Cuéntame un cuento
+            </button>
+            <button type="button" class="chip" data-prompt="Ponme un acertijo divertido para pensar">
+              🧩 Ponme un acertijo
+            </button>
+            <button type="button" class="chip" data-prompt="¿Por qué el cielo es azul?">
+              🔬 ¿Por qué el cielo es azul?
+            </button>
+            <button type="button" class="chip" data-prompt="Dame un truco para concentrarme mejor estudiando">
+              📚 Truco para estudiar
+            </button>
+          </div>
+
+          <!-- Composer -->
+          <form id="chat-form" class="composer" autocomplete="off">
+            <button
+              type="button"
+              id="mic-btn"
+              class="mic-btn"
+              aria-label="Hablar por micrófono"
+              title="Hablar por micrófono"
+            >
+              🎙️
+            </button>
+
+            <input
+              type="text"
+              id="message-input"
+              class="message-input"
+              placeholder="Escribe o pregúntale algo a Scooby..."
+              maxlength="600"
+              aria-label="Escribe tu mensaje para Scooby"
+            />
+
+            <button type="submit" id="send-btn" class="send-btn">
+              Enviar ➤
+            </button>
+          </form>
+        </section>
       </main>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <span>Creado por</span>
+        <a href="https://michel-ia.eu" target="_blank" rel="noopener noreferrer">
+          M-IA Studios · Michel Soler
+        </a>
+        <span>· Espacio seguro y educativo</span>
+      </footer>
     </div>
 
-    <!-- Botón de monitoreo -->
-    <button
-      id="monitor-btn"
-      class="monitor-btn"
-      title="Mantén presionado para ver estadísticas"
-    >
-      <i class="fas fa-chart-line"></i>
-    </button>
-
-    <!-- Panel de monitoreo -->
-    <div id="monitor-panel" class="monitor-panel">
-      <h3>Monitoreo de API</h3>
-      <div class="stat-card">
-        <h4>Llamadas totales</h4>
-        <p id="total-calls" class="stat-number">0</p>
-        <div class="progress-bar-container">
-          <div id="total-progress" class="progress-bar" style="width: 0%"></div>
-        </div>
-      </div>
-
-      <div class="stat-card">
-        <h4>Chat (Mixtral)</h4>
-        <p id="chat-calls" class="stat-number">0</p>
-      </div>
-
-      <div class="stat-card">
-        <h4>Síntesis de voz</h4>
-        <p id="tts-calls" class="stat-number">0</p>
-      </div>
-
-      <div class="stat-card">
-        <h4>Reconocimiento de voz</h4>
-        <p id="stt-calls" class="stat-number">0</p>
-      </div>
-
-      <div class="stat-card">
-        <h4>Tokens estimados</h4>
-        <p id="token-estimate" class="stat-number">0</p>
-        <p class="limit-info">Límite gratuito: 5,000,000 tokens/mes</p>
-        <div class="progress-bar-container">
-          <div id="token-progress" class="progress-bar" style="width: 0%"></div>
-        </div>
-      </div>
-
-      <button id="reset-stats-btn" class="reset-stats-btn">
-        Reiniciar estadísticas
-      </button>
-    </div>
-
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Script de configuración -->
-    <script>
-      document.addEventListener("DOMContentLoaded", function () {
-        // Referencias a elementos
-        const configToggle = document.getElementById("config-toggle");
-        const configPanel = document.getElementById("config-panel");
-        const saveConfigBtn = document.getElementById("save-config-btn");
-        const apiKeyInput = document.getElementById("huggingface-api-key");
-
-        // Mostrar API key guardada si existe
-        const savedApiKey = localStorage.getItem("HUGGINGFACE_API_KEY");
-        if (savedApiKey) {
-          apiKeyInput.value = savedApiKey;
-        }
-
-        // Toggle del panel de configuración
-        configToggle.addEventListener("click", function () {
-          const isVisible = configPanel.style.display === "block";
-          configPanel.style.display = isVisible ? "none" : "block";
-        });
-
-        // Guardar configuración
-        saveConfigBtn.addEventListener("click", function () {
-          const apiKey = apiKeyInput.value.trim();
-
-          if (!apiKey) {
-            alert("Por favor, ingresa una API key válida");
-            return;
-          }
-
-          try {
-            // Guardar API key
-            localStorage.setItem("HUGGINGFACE_API_KEY", apiKey);
-
-            // Mostrar mensaje de éxito
-            alert(
-              "¡API key guardada correctamente! La página se recargará para aplicar los cambios."
-            );
-
-            // Ocultar panel
-            configPanel.style.display = "none";
-
-            // Recargar la página
-            location.reload();
-          } catch (error) {
-            console.error("Error al guardar la configuración:", error);
-            alert(
-              "Error al guardar la configuración. Por favor, intenta de nuevo."
-            );
-          }
-        });
-
-        // Si no hay API key, mostrar el panel automáticamente
-        if (!savedApiKey) {
-          configPanel.style.display = "block";
-        }
-      });
-    </script>
-
-    <!-- Cargar módulos JavaScript -->
-    <script type="module">
-      import ScoobyApp from "./src/js/app.js";
-
-      // Esperar a que el DOM esté completamente cargado
-      document.addEventListener("DOMContentLoaded", async () => {
-        try {
-          console.log("🚀 Iniciando ScoobyApp...");
-
-          // Verificar API Key
-          const apiKey = localStorage.getItem("HUGGINGFACE_API_KEY");
-          if (!apiKey) {
-            console.warn("⚠️ No se encontró API Key de Hugging Face");
-            // Mostrar panel de configuración
-            const configPanel = document.getElementById("config-panel");
-            if (configPanel) {
-              configPanel.style.display = "block";
-            }
-            return;
-          }
-
-          // Crear instancia de la aplicación
-          window.app = new ScoobyApp();
-
-          // Inicializar la aplicación
-          await window.app.init();
-
-          console.log("🎉 Aplicación inicializada correctamente");
-        } catch (error) {
-          console.error("❌ Error al inicializar la aplicación:", error);
-          // Mostrar mensaje de error al usuario
-          const errorMessage = document.createElement("div");
-          errorMessage.className = "alert alert-danger";
-          errorMessage.textContent =
-            "Error al inicializar la aplicación. Por favor, verifica tu API Key y recarga la página.";
-          document.body.prepend(errorMessage);
-        }
-      });
-    </script>
+    <script type="module" src="src/js/scooby2.js"></script>
   </body>
 </html>
