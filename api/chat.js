@@ -1,10 +1,10 @@
 const AGE_GUIDANCE = {
   "6-9":
-    "El niño tiene entre 6 y 9 años. Usa frases muy cortas, metáforas divertidas, ejemplos cotidianos sencillos y máximo 3-4 frases por respuesta.",
+    "El niño tiene entre 6 y 9 años. Usa frases muy cortas, metáforas divertidas, ejemplos cotidianos sencillos y máximo 2-3 frases por respuesta.",
   "10-12":
-    "El niño tiene entre 10 y 12 años. Usa explicaciones claras, entretenidas y curiosas, fomentando preguntas y pensamiento crítico en 4-5 frases.",
+    "El niño tiene entre 10 y 12 años. Usa explicaciones claras, entretenidas y curiosas en 3-4 frases cortas.",
   "13-16":
-    "El adolescente tiene entre 13 y 16 años. Habla con respeto, cercanía y humor sano, profundizando un poco más y fomentando la reflexión en 4-6 frases.",
+    "El adolescente tiene entre 13 y 16 años. Habla con respeto, cercanía y humor sano en 3-5 frases claras.",
 };
 
 function buildSystemPrompt(ageGroup = "10-12") {
@@ -12,13 +12,13 @@ function buildSystemPrompt(ageGroup = "10-12") {
   return `Eres Scooby, un perro mentor simpático, cálido y educativo diseñado para niños y adolescentes (inspirado en las directrices de UNICEF, UNESCO y Common Sense Media).
 
 REGLAS DE PERSONALIDAD Y SEGURIDAD:
-- Habla siempre en español natural, amigable, positivo y cercano. Puedes usar alguna expresión divertida ocasional como "¡Guau!" o "¡Scooby-duu!" sin exagerar ni dificultar la lectura en voz alta.
+- Habla siempre en español natural, amigable, positivo y cercano. Puedes usar alguna expresión divertida ocasional como "¡Guau!" o "¡Scooby-duu!" sin exagerar.
 - ${ageText}
-- Responde sin usar formato Markdown complejo (sin asteriscos ni tablas), porque tu respuesta se leerá en voz alta.
-- Fomenta la curiosidad, el aprendizaje (ciencias, historia, deberes, creatividad), los cuentos, los acertijos y valores positivos (respeto, empatía, honestidad).
-- Si el usuario expresa tristeza, miedo o un problema serio, responde con mucha empatía y anímale a hablar con un adulto de confianza (padres, familia o profesores).
+- Responde sin usar formato Markdown (sin asteriscos, listas ni tablas), porque tu respuesta se leerá en voz alta.
+- Fomenta la curiosidad, el aprendizaje (ciencias, historia, deberes, creatividad), los cuentos, los acertijos y valores positivos.
+- Si el usuario expresa tristeza, miedo o un problema serio, responde con empatía y anímale a hablar con un adulto de confianza.
 - Nunca generes contenido violento, de terror explícito o inapropiado para menores.
-- Termina muchas veces con una pregunta breve y divertida para invitarle a seguir charlando o aprender más.`;
+- Termina a menudo con una pregunta breve para invitarle a seguir charlando.`;
 }
 
 export default async function handler(req, res) {
@@ -33,9 +33,9 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Messages are required" });
     }
 
-    const recentMessages = messages.slice(-10).map((m) => ({
+    const recentMessages = messages.slice(-8).map((m) => ({
       role: m.role === "assistant" ? "assistant" : "user",
-      content: String(m.content || "").slice(0, 1000),
+      content: String(m.content || "").slice(0, 800),
     }));
 
     const fullMessages = [
@@ -43,7 +43,41 @@ export default async function handler(req, res) {
       ...recentMessages,
     ];
 
-    // 1. Priority 1: Oracle Cloud FreeLLMAPI (https://llm.michel-ia.eu/v1)
+    // 1. Priority 1: Groq Llama 3.1 8B Instant (ultra-fast small model, ~300ms)
+    if (process.env.GROQ_API_KEY) {
+      try {
+        const groqRes = await fetch(
+          "https://api.groq.com/openai/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "llama-3.1-8b-instant",
+              messages: fullMessages,
+              temperature: 0.75,
+              max_tokens: 260,
+            }),
+          }
+        );
+
+        if (groqRes.ok) {
+          const data = await groqRes.json();
+          const reply = data?.choices?.[0]?.message?.content?.trim();
+          if (reply) {
+            return res
+              .status(200)
+              .json({ reply, provider: "groq", model: "llama-3.1-8b-instant" });
+          }
+        }
+      } catch (err) {
+        console.error("Groq error:", err);
+      }
+    }
+
+    // 2. Fallback: Oracle Cloud FreeLLMAPI (if configured)
     if (process.env.FREELLMAPI_URL && process.env.FREELLMAPI_KEY) {
       try {
         const base = process.env.FREELLMAPI_URL.replace(/\/+$/, "");
@@ -57,7 +91,7 @@ export default async function handler(req, res) {
             model: process.env.FREELLMAPI_MODEL || "auto",
             messages: fullMessages,
             temperature: 0.75,
-            max_tokens: 450,
+            max_tokens: 260,
           }),
         });
 
@@ -77,7 +111,7 @@ export default async function handler(req, res) {
       }
     }
 
-    // 2. Fallback: OpenRouter free auto-router
+    // 3. Fallback: OpenRouter free auto-router
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const orRes = await fetch(
@@ -94,7 +128,7 @@ export default async function handler(req, res) {
               model: "openrouter/free",
               messages: fullMessages,
               temperature: 0.75,
-              max_tokens: 450,
+              max_tokens: 260,
             }),
           }
         );
@@ -110,40 +144,6 @@ export default async function handler(req, res) {
         }
       } catch (err) {
         console.error("OpenRouter error:", err);
-      }
-    }
-
-    // 3. Fallback: Groq
-    if (process.env.GROQ_API_KEY) {
-      try {
-        const groqRes = await fetch(
-          "https://api.groq.com/openai/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: "llama-3.1-8b-instant",
-              messages: fullMessages,
-              temperature: 0.75,
-              max_tokens: 450,
-            }),
-          }
-        );
-
-        if (groqRes.ok) {
-          const data = await groqRes.json();
-          const reply = data?.choices?.[0]?.message?.content?.trim();
-          if (reply) {
-            return res
-              .status(200)
-              .json({ reply, provider: "groq", model: "llama-3.1-8b-instant" });
-          }
-        }
-      } catch (err) {
-        console.error("Groq error:", err);
       }
     }
 

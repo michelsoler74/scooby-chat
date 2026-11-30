@@ -26,6 +26,7 @@ const state = {
   currentUtterance: null,
   currentAudio: null,
   speakTimer: null,
+  speakSessionId: 0,
 };
 
 // Built-in offline/fallback responses so Scooby ALWAYS responds warmly
@@ -98,6 +99,7 @@ function setAvatarTalking(isTalking) {
 }
 
 function stopSpeaking() {
+  state.speakSessionId += 1;
   if (state.speakTimer) {
     clearTimeout(state.speakTimer);
     state.speakTimer = null;
@@ -141,38 +143,64 @@ function splitIntoChunks(text, maxLen = 180) {
   return chunks;
 }
 
+async function fetchTtsBlobUrl(textChunk) {
+  const res = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: textChunk }),
+  });
+  if (!res.ok) return null;
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
 async function speakViaServerTts(cleanText) {
+  const sessionId = state.speakSessionId;
+  const chunks = splitIntoChunks(cleanText, 140);
+  if (chunks.length === 0) return false;
+
   try {
-    const res = await fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: cleanText }),
-    });
-    if (!res.ok) return false;
+    // Prefetch first sentence immediately; prefetch next sentence while current plays
+    let nextUrlPromise = fetchTtsBlobUrl(chunks[0]);
 
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
+    for (let i = 0; i < chunks.length; i++) {
+      if (!state.voiceEnabled || sessionId !== state.speakSessionId) break;
 
-    setAvatarTalking(true);
-    setStatus("idle", "Scooby está hablando...");
+      const url = await nextUrlPromise;
+      if (!url) return false;
 
-    await new Promise((resolve, reject) => {
-      const audio = new Audio(url);
-      state.currentAudio = audio;
-      audio.onended = () => {
+      if (i + 1 < chunks.length) {
+        nextUrlPromise = fetchTtsBlobUrl(chunks[i + 1]);
+      }
+
+      if (!state.voiceEnabled || sessionId !== state.speakSessionId) {
         URL.revokeObjectURL(url);
-        resolve();
-      };
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error("Audio playback failed"));
-      };
-      audio.play().catch(reject);
-    });
+        break;
+      }
 
-    state.currentAudio = null;
-    setAvatarTalking(false);
-    setStatus("idle", "Scooby está listo para charlar");
+      setAvatarTalking(true);
+      setStatus("idle", "Scooby está hablando...");
+
+      await new Promise((resolve, reject) => {
+        const audio = new Audio(url);
+        state.currentAudio = audio;
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          resolve();
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Audio playback failed"));
+        };
+        audio.play().catch(reject);
+      });
+    }
+
+    if (sessionId === state.speakSessionId) {
+      state.currentAudio = null;
+      setAvatarTalking(false);
+      setStatus("idle", "Scooby está listo para charlar");
+    }
     return true;
   } catch (_) {
     state.currentAudio = null;
